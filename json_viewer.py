@@ -10,7 +10,7 @@ JSON Viewer V2 - 轻量级JSON文件查看和编辑工具
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, messagebox, filedialog, font
 import json
 import sys
 import os
@@ -231,7 +231,7 @@ class JsonViewer:
             preview_text.insert('1.0', content)
         
         # 按钮区域
-        button_frame = tk.Frame(preview_window, bg='#f5f5f5', padx=10, pady=10)
+        button_frame = tk.Frame(preview_window, padx=10, pady=10)
         button_frame.pack(side=tk.BOTTOM, fill=tk.X)
         
         def do_export():
@@ -382,6 +382,7 @@ class JsonViewer:
         """撤销"""
         try:
             self.text_editor.edit_undo()
+            self.apply_syntax_highlight()
         except tk.TclError:
             pass  # 无可撤销操作
     
@@ -389,6 +390,7 @@ class JsonViewer:
         """重做"""
         try:
             self.text_editor.edit_redo()
+            self.apply_syntax_highlight()
         except tk.TclError:
             pass  # 无可重做操作
     
@@ -410,6 +412,8 @@ class JsonViewer:
         """粘贴"""
         try:
             self.text_editor.event_generate("<<Paste>>")
+            # 延迟刷新语法高亮，确保粘贴完成
+            self.text_editor.after(10, self.apply_syntax_highlight)
         except tk.TclError:
             pass
     
@@ -442,6 +446,10 @@ class JsonViewer:
         
         # 更新行号字体
         self.line_numbers.config(font=('Courier', self.font_size))
+        
+        # 更新树形视图字体
+        self.tree_font.configure(size=self.font_size)
+        self.tree_style.configure('Treeview', rowheight=int(self.font_size * 2))
         
         # 更新行号
         self.update_line_numbers()
@@ -540,7 +548,7 @@ class JsonViewer:
     def setup_ui(self):
         """创建UI布局"""
         # 细分隔线（macOS Finder 风格）
-        separator = tk.Frame(self.root, height=1, bg='#e5e5e5')
+        separator = tk.Frame(self.root, height=1)
         separator.pack(side=tk.BOTTOM, fill=tk.X)
         
         # 状态栏
@@ -548,8 +556,6 @@ class JsonViewer:
             self.root,
             text="就绪",
             anchor=tk.W,
-            bg='#f5f5f5',
-            fg='#666666',
             font=('Arial', 11),
             padx=8,
             pady=4
@@ -557,15 +563,15 @@ class JsonViewer:
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
         
         # 主分割窗口
-        paned = tk.PanedWindow(self.root, orient=tk.HORIZONTAL, sashwidth=5, bg='#e5e5e5')
+        paned = tk.PanedWindow(self.root, orient=tk.HORIZONTAL, sashwidth=5)
         paned.pack(fill=tk.BOTH, expand=True)
         
         # 左侧：树形视图
-        tree_frame = tk.Frame(paned, bg='#ffffff')
+        tree_frame = tk.Frame(paned)
         paned.add(tree_frame, width=400)
         
         # 树形视图工具栏
-        tree_toolbar = tk.Frame(tree_frame, bg='#f5f5f5', height=35)
+        tree_toolbar = tk.Frame(tree_frame, height=35)
         tree_toolbar.pack(side=tk.TOP, fill=tk.X)
         tree_toolbar.pack_propagate(False)
         
@@ -574,7 +580,6 @@ class JsonViewer:
             text="展开全部",
             command=self.expand_all,
             relief=tk.FLAT,
-            bg='#f5f5f5',
             padx=10,
             pady=5
         ).pack(side=tk.LEFT, padx=5, pady=5)
@@ -584,7 +589,6 @@ class JsonViewer:
             text="收起全部",
             command=self.collapse_all,
             relief=tk.FLAT,
-            bg='#f5f5f5',
             padx=10,
             pady=5
         ).pack(side=tk.LEFT, padx=5, pady=5)
@@ -596,6 +600,13 @@ class JsonViewer:
         
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         tree_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        
+        # 配置树形视图字体
+        self.tree_font = font.Font(family='Courier', size=self.font_size)
+        self.tree_style = ttk.Style()
+        self.tree_style.configure('Treeview', 
+                                   font=self.tree_font,
+                                   rowheight=int(self.font_size * 2))
         
         # 配置树形视图的tag样式（彩色标签）
         self.tree.tag_configure('dict', foreground='#0078d4')    # 蓝色 - 对象
@@ -611,11 +622,11 @@ class JsonViewer:
         self.tree.bind('<Button-1>', self.on_tree_click)
         
         # 右侧：文本编辑器
-        editor_frame = tk.Frame(paned, bg='#ffffff')
+        editor_frame = tk.Frame(paned)
         paned.add(editor_frame)
         
         # 源码视图工具栏
-        editor_toolbar = tk.Frame(editor_frame, bg='#f5f5f5', height=35)
+        editor_toolbar = tk.Frame(editor_frame, height=35)
         editor_toolbar.pack(side=tk.TOP, fill=tk.X)
         editor_toolbar.pack_propagate(False)
         
@@ -624,13 +635,12 @@ class JsonViewer:
             text="✓ 语法检查 (F5)",
             command=self.check_syntax,
             relief=tk.FLAT,
-            bg='#f5f5f5',
             padx=10,
             pady=5
         ).pack(side=tk.LEFT, padx=5, pady=5)
         
         # 编辑器容器
-        editor_container = tk.Frame(editor_frame, bg='#ffffff')
+        editor_container = tk.Frame(editor_frame)
         editor_container.pack(fill=tk.BOTH, expand=True)
         
         # 行号区域
@@ -717,6 +727,10 @@ class JsonViewer:
             self.current_file = filepath
             self.json_data = None  # 无法解析
             
+            # 清空树形视图
+            for item in self.tree.get_children():
+                self.tree.delete(item)
+            
             # 读取并显示源码
             try:
                 with open(filepath, 'r', encoding='utf-8') as f:
@@ -770,6 +784,12 @@ class JsonViewer:
             
         except UnicodeDecodeError:
             # 编码错误
+            self.json_data = None
+            
+            # 清空树形视图
+            for item in self.tree.get_children():
+                self.tree.delete(item)
+            
             error_detail = (
                 f"文件编码错误\n\n"
                 f"文件: {os.path.basename(filepath)}\n"
@@ -781,6 +801,12 @@ class JsonViewer:
             
         except PermissionError:
             # 权限错误
+            self.json_data = None
+            
+            # 清空树形视图
+            for item in self.tree.get_children():
+                self.tree.delete(item)
+            
             error_detail = (
                 f"文件权限错误\n\n"
                 f"文件: {os.path.basename(filepath)}\n"
@@ -1193,9 +1219,16 @@ class JsonViewer:
     
     def on_key_release(self, event=None):
         """按键释放事件"""
+        # 取消之前的定时器
+        if hasattr(self, 'highlight_timer') and self.highlight_timer:
+            self.text_editor.after_cancel(self.highlight_timer)
+        
+        # 立即更新行号和光标位置
         self.update_line_numbers()
-        self.apply_syntax_highlight()
         self.update_cursor_position()
+        
+        # 延迟50ms应用语法高亮（防抖）
+        self.highlight_timer = self.text_editor.after(50, self.apply_syntax_highlight)
     
     def on_editor_click(self, event=None):
         """编辑器点击事件 - 同步到树形"""
