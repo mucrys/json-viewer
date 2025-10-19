@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+
+# 打包相关
+build/
+dist/
+*.spec
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# 测试文件
+test_error.json
+test_ui.py
+
+# 图标（如果是自动生成的）
+icon.png
+icon.ico
+icon.icns
+
+# 备份文件
+*.backup.*

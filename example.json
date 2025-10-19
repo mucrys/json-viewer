@@ -1,0 +1,25 @@
+{
+    "name": "JSON Viewer V2 测试",
+    "version": "2.0.0",
+    "author": {
+        "name": "开发者",
+        "email": "developer@example.com"
+    },
+    "features": [
+        "双视图同步",
+        "行号显示",
+        "语法检查",
+        "格式化导出",
+        "主题切换"
+    ],
+    "config": {
+        "theme": "github_light",
+        "fontSize": 10,
+        "autoSync": true
+    },
+    "stats": {
+        "downloads": 1000,
+        "stars": 50,
+        "active": true
+    }
+}
